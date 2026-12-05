@@ -1,4 +1,6 @@
 @page "/"
+@using System.Diagnostics
+@implements IAsyncDisposable
 
 <PageTitle>Space Quiz</PageTitle>
 
@@ -7,7 +9,8 @@
     <section class="card results" aria-live="polite">
         <div class="emoji" aria-hidden="true">@Reaction.Emoji</div>
         <h1>@Reaction.Title</h1>
-        <p class="final-score">You scored <strong>@score</strong> out of @Questions.Length</p>
+        <p class="final-score">You scored <strong>@score</strong> out of @Questions.Length correct</p>
+        <p class="result-stats"><strong>@points</strong> points · Best streak: <strong>@bestStreak</strong></p>
         <p class="muted">@Reaction.Message</p>
         <button class="btn" @onclick="Restart">Play again 🚀</button>
     </section>
@@ -18,7 +21,20 @@ else
         <h1>🚀 Space Quiz</h1>
         <div class="stats">
             <span>Question @(index + 1) of @Questions.Length</span>
-            <span class="score" @key="score">⭐ @score</span>
+            <div class="score-group">
+                @if (streak > 0)
+                {
+                    <span class="streak" @key="streak" aria-label="Current streak: @streak">🔥 ×@streak</span>
+                }
+                else if (lostStreak > 0)
+                {
+                    <span class="streak fizzle">🔥 Streak ended</span>
+                }
+                <span class="score" role="status" aria-live="polite" aria-atomic="true">
+                    <span class="sr-only">@points points</span>
+                    <span aria-hidden="true">⭐ <span class="points-value" @key="points" style="@PointsStyle"></span> points</span>
+                </span>
+            </div>
         </div>
         <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="@Questions.Length" aria-valuenow="@Answered">
             <div class="progress-fill" style="width: @(Answered * 100.0 / Questions.Length)%"></div>
@@ -26,23 +42,33 @@ else
     </header>
 
     <section class="card" @key="index">
-        <h2 class="question">@Current.Text</h2>
+        <div class="question-row">
+            <h2 class="question">@Current.Text</h2>
+            <div class="countdown @TimerColor" role="timer" aria-label="Launch window: @DisplayedSeconds seconds remaining">
+                <svg viewBox="0 0 48 48" aria-hidden="true">
+                    <circle class="countdown-track" cx="24" cy="24" r="20" />
+                    <circle class="countdown-ring" cx="24" cy="24" r="20" pathLength="100"
+                            stroke-dasharray="100" stroke-dashoffset="@RingOffset" />
+                </svg>
+                <span aria-hidden="true">@DisplayedSeconds</span>
+            </div>
+        </div>
 
         <div class="options">
             @for (var i = 0; i < Current.Options.Length; i++)
             {
                 var option = i;
-                <button class="option @OptionClass(option)" disabled="@(selected is not null)" @onclick="() => Select(option)">
+                <button class="option @OptionClass(option)" disabled="@answered" @onclick="() => Select(option)">
                     <span class="letter">@((char)('A' + option))</span>
                     <span>@Current.Options[option]</span>
                 </button>
             }
         </div>
 
-        @if (selected is not null)
+        @if (answered)
         {
             <div class="feedback @(IsCorrect ? "good" : "bad")" aria-live="polite">
-                <strong>@(IsCorrect ? "Correct! 🎉" : "Not quite! 💫")</strong>
+                <strong>@(timedOut ? "Launch window missed! 🛑" : IsCorrect ? "Correct! 🎉" : "Not quite! 💫")</strong>
                 <span>@Current.Fact</span>
             </div>
             <button class="btn next" @onclick="Next">
@@ -81,12 +107,28 @@ else
 
     private int index;
     private int score;
+    private int points;
+    private int previousPoints;
+    private int streak;
+    private int bestStreak;
+    private int lostStreak;
     private int? selected;
+    private bool answered;
+    private bool timedOut;
     private bool finished;
+    private const double WindowSeconds = 15;
+    private double remainingSeconds = WindowSeconds;
+    private long questionStarted;
+    private readonly CancellationTokenSource timerCancellation = new();
+    private Task? timerTask;
 
     private Question Current => Questions[index];
-    private bool IsCorrect => selected == Current.Answer;
-    private int Answered => index + (selected is null ? 0 : 1);
+    private bool IsCorrect => answered && selected == Current.Answer;
+    private int Answered => index + (answered ? 1 : 0);
+    private int DisplayedSeconds => (int)Math.Ceiling(remainingSeconds);
+    private string TimerColor => remainingSeconds <= 5 ? "urgent" : remainingSeconds <= 10 ? "warning" : "";
+    private string RingOffset => FormattableString.Invariant($"{100 * (1 - remainingSeconds / WindowSeconds):0.##}");
+    private string PointsStyle => $"--previous-points: {previousPoints}; --new-points: {points};";
 
     private (string Emoji, string Title, string Message) Reaction => score switch
     {
@@ -97,16 +139,74 @@ else
         _ => ("😵‍💫", "Lost in space!", "Every astronaut starts somewhere. Try again!"),
     };
 
+    protected override void OnInitialized()
+    {
+        StartQuestion();
+        timerTask = RunTimerAsync(timerCancellation.Token);
+    }
+
+    private void StartQuestion()
+    {
+        remainingSeconds = WindowSeconds;
+        questionStarted = Stopwatch.GetTimestamp();
+    }
+
+    private async Task RunTimerAsync(CancellationToken cancellationToken)
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromMilliseconds(100));
+        try
+        {
+            while (await timer.WaitForNextTickAsync(cancellationToken))
+            {
+                await InvokeAsync(() =>
+                {
+                    if (answered || finished || cancellationToken.IsCancellationRequested) return;
+                    remainingSeconds = TimeRemaining();
+                    if (remainingSeconds <= 0) FinishAnswer(null);
+                    StateHasChanged();
+                });
+            }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+        }
+    }
+
+    private double TimeRemaining() =>
+        Math.Max(0, WindowSeconds - Stopwatch.GetElapsedTime(questionStarted).TotalSeconds);
+
     private void Select(int option)
     {
-        if (selected is not null) return;
+        if (answered) return;
+        remainingSeconds = TimeRemaining();
+        FinishAnswer(remainingSeconds > 0 ? option : null);
+    }
+
+    private void FinishAnswer(int? option)
+    {
+        answered = true;
         selected = option;
-        if (IsCorrect) score++;
+        timedOut = option is null;
+        if (IsCorrect)
+        {
+            score++;
+            streak++;
+            bestStreak = Math.Max(bestStreak, streak);
+            var multiplier = streak >= 5 ? 2 : streak >= 3 ? 1.5 : 1;
+            previousPoints = points;
+            points += (int)Math.Round((100 + 50 * remainingSeconds / WindowSeconds) * multiplier,
+                MidpointRounding.AwayFromZero);
+        }
+        else
+        {
+            lostStreak = streak;
+            streak = 0;
+        }
     }
 
     private string OptionClass(int option)
     {
-        if (selected is null) return "";
+        if (!answered) return "";
         if (option == Current.Answer) return option == selected ? "correct pop" : "correct";
         return option == selected ? "wrong shake" : "dim";
     }
@@ -120,13 +220,32 @@ else
         }
         index++;
         selected = null;
+        answered = false;
+        timedOut = false;
+        lostStreak = 0;
+        StartQuestion();
     }
 
     private void Restart()
     {
         index = 0;
         score = 0;
+        points = 0;
+        previousPoints = 0;
+        streak = 0;
+        bestStreak = 0;
+        lostStreak = 0;
         selected = null;
+        answered = false;
+        timedOut = false;
         finished = false;
+        StartQuestion();
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        timerCancellation.Cancel();
+        if (timerTask is not null) await timerTask;
+        timerCancellation.Dispose();
     }
 }
