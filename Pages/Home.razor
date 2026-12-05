@@ -1,7 +1,31 @@
 @page "/"
 @inject IJSRuntime JS
+@inject NasaApodService ApodService
 
 <PageTitle>Space Quiz</PageTitle>
+
+@if (isApodLoading)
+{
+    <div class="apod-loading" role="status">Loading NASA's picture of the day</div>
+}
+else if (apod is not null)
+{
+    @if (apod.MediaType == "image" || !string.IsNullOrWhiteSpace(apod.ThumbnailUrl))
+    {
+        <div class="apod-backdrop">
+            <img src="@(apod.MediaType == "image" ? apod.Url : apod.ThumbnailUrl)" alt="@apod.Title" />
+        </div>
+    }
+    <details class="apod-info">
+        <summary>NASA's picture of the day: @apod.Title</summary>
+        <p class="apod-date">@apod.Date</p>
+        <p>@apod.Explanation</p>
+        @if (apod.MediaType == "video")
+        {
+            <a href="@apod.Url" target="_blank" rel="noopener noreferrer">Watch the video</a>
+        }
+    </details>
+}
 
 @if (finished)
 {
@@ -114,6 +138,8 @@ else
     private bool sharing;
     private string shareMessage = "";
     private int shareMessageVersion;
+    private bool isApodLoading = true;
+    private NasaApod? apod;
 
     private Question Current => Questions[index];
     private bool IsCorrect => selected == Current.Answer;
@@ -161,6 +187,18 @@ else
         }
         index++;
         selected = null;
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            apod = await ApodService.GetTodayAsync();
+        }
+        finally
+        {
+            isApodLoading = false;
+        }
     }
 
     private void Restart()
