@@ -16,6 +16,7 @@
     --bad: #dc2626;
     --bad-bg: #fee2e2;
     --shadow: 0 10px 30px rgba(28, 29, 43, 0.08);
+    --apod-overlay: rgba(244, 245, 251, 0.72);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -36,6 +37,7 @@
         --bad: #f87171;
         --bad-bg: rgba(239, 68, 68, 0.16);
         --shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+        --apod-overlay: rgba(11, 13, 26, 0.78);
     }
 }
 
@@ -61,6 +63,8 @@ h1 { font-size: 1.6rem; letter-spacing: -0.02em; }
 h2 { font-size: 1.15rem; font-weight: 600; }
 
 .shell {
+    position: relative;
+    z-index: 0;
     max-width: 480px;
     margin: 0 auto;
     padding: 2.5rem 1.25rem 4rem;
@@ -264,63 +268,40 @@ h2 { font-size: 1.15rem; font-weight: 600; }
 }
 
 /* NASA Astronomy Picture of the Day */
-.apod-card, .apod-skeleton {
-    margin-top: 1.5rem;
-    overflow: hidden;
-    border: 1px solid var(--border);
-    border-radius: 14px;
-    background: var(--option);
-    text-align: left;
+.apod-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
 }
-.apod-image, .apod-media img {
-    display: block;
+.apod-backdrop img {
     width: 100%;
-    max-height: 360px;
-    object-fit: contain;
-    background: var(--bg);
+    height: 100%;
+    object-fit: cover;
 }
-.apod-media {
-    display: block;
-    position: relative;
-    text-decoration: none;
-}
-.apod-video-link {
+.apod-backdrop::after {
+    content: "";
     position: absolute;
-    right: 0.75rem;
-    bottom: 0.75rem;
-    padding: 0.35rem 0.65rem;
-    border-radius: 999px;
-    color: #fff;
-    background: rgba(0, 0, 0, 0.75);
-    font-size: 0.8rem;
-    font-weight: 600;
+    inset: 0;
+    background: var(--apod-overlay);
 }
-.apod-video-fallback {
-    display: block;
-    padding: 1.25rem;
-    color: var(--accent);
-    text-align: center;
-    font-weight: 600;
-}
-.apod-content { padding: 1rem 1.1rem 1.1rem; }
-.apod-date {
-    margin: -0.35rem 0 0.75rem;
+.apod-info, .apod-loading {
+    margin-bottom: 1.25rem;
+    padding: 0.65rem 0.85rem;
+    border-radius: 12px;
+    background: var(--card);
     color: var(--muted);
     font-size: 0.85rem;
 }
-.apod-content h2 { margin-bottom: 0.75rem; }
-.apod-explanation { color: var(--muted); font-size: 0.9rem; }
-.apod-explanation summary { color: var(--accent); cursor: pointer; font-weight: 600; }
-.apod-explanation p { margin: 0.6rem 0 0; }
-.apod-skeleton { padding: 0.75rem; }
-.apod-skeleton-image, .apod-skeleton-line {
+.apod-info summary { color: var(--text); cursor: pointer; font-weight: 600; }
+.apod-info summary:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+.apod-info p { margin: 0.6rem 0 0; }
+.apod-info a { color: var(--accent); }
+.apod-loading {
     background: linear-gradient(90deg, var(--option) 25%, var(--option-hover) 37%, var(--option) 63%);
     background-size: 400% 100%;
     animation: apod-shimmer 1.4s ease infinite;
 }
-.apod-skeleton-image { aspect-ratio: 16 / 9; border-radius: 9px; }
-.apod-skeleton-line { height: 0.85rem; margin-top: 0.85rem; border-radius: 999px; }
-.apod-skeleton-line.short { width: 62%; margin-top: 0.55rem; }
 
 @keyframes apod-shimmer {
     to { background-position: -100% 0; }

@@ -4,6 +4,29 @@
 
 <PageTitle>Space Quiz</PageTitle>
 
+@if (isApodLoading)
+{
+    <div class="apod-loading" role="status">Loading NASA's picture of the day</div>
+}
+else if (apod is not null)
+{
+    @if (apod.MediaType == "image" || !string.IsNullOrWhiteSpace(apod.ThumbnailUrl))
+    {
+        <div class="apod-backdrop">
+            <img src="@(apod.MediaType == "image" ? apod.Url : apod.ThumbnailUrl)" alt="@apod.Title" />
+        </div>
+    }
+    <details class="apod-info">
+        <summary>NASA's picture of the day: @apod.Title</summary>
+        <p class="apod-date">@apod.Date</p>
+        <p>@apod.Explanation</p>
+        @if (apod.MediaType == "video")
+        {
+            <a href="@apod.Url" target="_blank" rel="noopener noreferrer">Watch the video</a>
+        }
+    </details>
+}
+
 @if (finished)
 {
     @if (score >= 8)
@@ -77,48 +100,6 @@ else
 }
 
 <div class="toast" role="status" aria-live="polite" aria-atomic="true">@shareMessage</div>
-
-@if (isApodLoading)
-{
-    <div class="apod-skeleton" aria-label="Loading NASA's Astronomy Picture of the Day">
-        <div class="apod-skeleton-image"></div>
-        <div class="apod-skeleton-line"></div>
-        <div class="apod-skeleton-line short"></div>
-    </div>
-}
-else if (apod is not null)
-{
-    <article class="apod-card" aria-label="NASA's Astronomy Picture of the Day">
-        @if (apod.MediaType == "video")
-        {
-            @if (!string.IsNullOrWhiteSpace(apod.ThumbnailUrl))
-            {
-                <a class="apod-media" href="@apod.Url" target="_blank" rel="noopener noreferrer">
-                    <img src="@apod.ThumbnailUrl" alt="@apod.Title" loading="lazy" />
-                    <span class="apod-video-link">Watch on NASA</span>
-                </a>
-            }
-            else
-            {
-                <a class="apod-video-fallback" href="@apod.Url" target="_blank" rel="noopener noreferrer">
-                    View today's astronomy picture on NASA
-                </a>
-            }
-        }
-        else
-        {
-            <img class="apod-image" src="@apod.Url" alt="@apod.Title" loading="lazy" />
-        }
-        <div class="apod-content">
-            <h2>@apod.Title</h2>
-            <p class="apod-date">@apod.Date</p>
-            <details class="apod-explanation">
-                <summary>Read more</summary>
-                <p>@apod.Explanation</p>
-            </details>
-        </div>
-    </article>
-}
 
 @code {
     private record Question(string Text, string[] Options, int Answer, string Fact);
