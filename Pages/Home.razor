@@ -29,6 +29,11 @@
         <h1>@Reaction.Title</h1>
         <p class="final-score">You scored <strong>@score</strong> out of @Questions.Length</p>
         <p class="muted">@Reaction.Message</p>
+        <p class="lifeline-summary">
+            Mission Control lifelines used:
+            @(usedFiftyFifty && usedAstronaut ? "50/50 and Ask an Astronaut" :
+              usedFiftyFifty ? "50/50" : usedAstronaut ? "Ask an Astronaut" : "None")
+        </p>
         <div class="result-actions">
             <button class="btn" @onclick="ShareResults" disabled="@sharing">Share</button>
             <button class="btn" @onclick="Restart">Play again 🚀</button>
@@ -46,16 +51,46 @@ else
         <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="@Questions.Length" aria-valuenow="@Answered">
             <div class="progress-fill" style="width: @(Answered * 100.0 / Questions.Length)%"></div>
         </div>
+        <div class="lifelines" role="group" aria-label="Mission Control lifelines">
+            <button class="lifeline" disabled="@(usedFiftyFifty || selected is not null)" @onclick="UseFiftyFifty">
+                🧑‍🚀 50/50 <span>@(usedFiftyFifty ? "✓ Used" : "Abort two thrusters")</span>
+            </button>
+            <button class="lifeline" disabled="@(usedAstronaut || selected is not null)" @onclick="UseAstronaut">
+                📡 Ask an Astronaut <span>@(usedAstronaut ? "✓ Used" : "Get a hint")</span>
+            </button>
+        </div>
     </header>
 
     <section class="card" @key="index">
         <h2 class="question">@Current.Text</h2>
 
+        @if (showHint)
+        {
+            <div class="transmission" role="status">
+                <strong>📡 Mission Control transmission</strong>
+                <span class="sr-only">@Current.Hint</span>
+                <span class="hint-text" aria-hidden="true">
+                    @{ var characterIndex = 0; }
+                    @foreach (var word in Current.Hint.Split(' '))
+                    {
+                        <span class="hint-word">
+                            @foreach (var character in word)
+                            {
+                                <span class="hint-letter" style="animation-delay: @(characterIndex++ * 20)ms">@character</span>
+                            }
+                        </span>@(" ")
+                        characterIndex++;
+                    }
+                </span>
+            </div>
+        }
+
         <div class="options">
             @for (var i = 0; i < Current.Options.Length; i++)
             {
                 var option = i;
-                <button class="option @OptionClass(option)" disabled="@(selected is not null)" @onclick="() => Select(option)">
+                <button class="option @OptionClass(option)" disabled="@(selected is not null || eliminated.Contains(option))"
+                        aria-hidden="@(eliminated.Contains(option) ? "true" : null)" @onclick="() => Select(option)">
                     <span class="letter">@((char)('A' + option))</span>
                     <span>@Current.Options[option]</span>
                 </button>
@@ -78,36 +113,50 @@ else
 <div class="toast" role="status" aria-live="polite" aria-atomic="true">@shareMessage</div>
 
 @code {
-    private record Question(string Text, string[] Options, int Answer, string Fact);
+    private record Question(string Text, string[] Options, int Answer, string Fact, string Hint);
 
     private static readonly Question[] Questions =
     [
         new("Which planet is known as the Red Planet?", ["Venus", "Mars", "Jupiter", "Mercury"], 1,
-            "Iron oxide (rust) in its soil gives Mars its reddish color."),
+            "Iron oxide (rust) in its soil gives Mars its reddish color.",
+            "This rusty world is named after the Roman god of war."),
         new("Who was the first human to walk on the Moon?", ["Buzz Aldrin", "Yuri Gagarin", "Neil Armstrong", "Michael Collins"], 2,
-            "Neil Armstrong stepped onto the Moon on July 20, 1969, during Apollo 11."),
+            "Neil Armstrong stepped onto the Moon on July 20, 1969, during Apollo 11.",
+            "He took one small step during Apollo 11."),
         new("What is the largest planet in our solar system?", ["Saturn", "Neptune", "Earth", "Jupiter"], 3,
-            "Jupiter is so big that all the other planets could fit inside it."),
+            "Jupiter is so big that all the other planets could fit inside it.",
+            "Look for the gas giant with the Great Red Spot."),
         new("Which was the first artificial satellite launched into orbit?", ["Explorer 1", "Sputnik 1", "Vanguard 1", "Telstar"], 1,
-            "The Soviet Union launched Sputnik 1 on October 4, 1957."),
+            "The Soviet Union launched Sputnik 1 on October 4, 1957.",
+            "The Soviet Union launched this beeping satellite in 1957."),
         new("Roughly how long does sunlight take to reach Earth?", ["8 seconds", "8 minutes", "8 hours", "8 days"], 1,
-            "Light from the Sun travels about 150 million km in roughly 8 minutes 20 seconds."),
+            "Light from the Sun travels about 150 million km in roughly 8 minutes 20 seconds.",
+            "The journey takes a few minutes, not seconds or hours."),
         new("Which planet has the most extensive ring system?", ["Saturn", "Uranus", "Jupiter", "Neptune"], 0,
-            "Saturn's rings are mostly ice and stretch hundreds of thousands of kilometers."),
+            "Saturn's rings are mostly ice and stretch hundreds of thousands of kilometers.",
+            "This gas giant is famous for its dazzling icy rings."),
         new("What is the name of NASA's rover that landed on Mars in 2021?", ["Curiosity", "Spirit", "Perseverance", "Opportunity"], 2,
-            "Perseverance landed in Jezero Crater and brought the Ingenuity helicopter along."),
+            "Perseverance landed in Jezero Crater and brought the Ingenuity helicopter along.",
+            "Its name means continuing despite difficulties."),
         new("Which space telescope launched in 2021 observes mainly in infrared?", ["Hubble", "James Webb", "Kepler", "Spitzer"], 1,
-            "JWST orbits near the Sun–Earth L2 point, about 1.5 million km from Earth."),
+            "JWST orbits near the Sun–Earth L2 point, about 1.5 million km from Earth.",
+            "This telescope is often abbreviated as JWST."),
         new("What is the hottest planet in our solar system?", ["Mercury", "Mars", "Venus", "Jupiter"], 2,
-            "Venus' thick CO₂ atmosphere traps heat, reaching around 465 °C."),
+            "Venus' thick CO₂ atmosphere traps heat, reaching around 465 °C.",
+            "A thick atmosphere traps heat on the planet often called Earth's twin."),
         new("What galaxy is our solar system part of?", ["Andromeda", "Milky Way", "Triangulum", "Whirlpool"], 1,
-            "The Milky Way is a barred spiral galaxy with hundreds of billions of stars."),
+            "The Milky Way is a barred spiral galaxy with hundreds of billions of stars.",
+            "Its name also describes the pale band of stars across our night sky."),
     ];
 
     private int index;
     private int score;
     private int? selected;
     private bool finished;
+    private bool usedFiftyFifty;
+    private bool usedAstronaut;
+    private bool showHint;
+    private readonly HashSet<int> eliminated = [];
     private readonly List<bool> answers = [];
     private int streak;
     private int bestStreak;
@@ -130,9 +179,8 @@ else
 
     private void Select(int option)
     {
-        if (selected is not null) return;
+        if (selected is not null || eliminated.Contains(option)) return;
         selected = option;
-        answers.Add(IsCorrect);
         if (IsCorrect)
         {
             score++;
@@ -143,10 +191,31 @@ else
         {
             streak = 0;
         }
+        answers.Add(IsCorrect);
+    }
+
+    private void UseFiftyFifty()
+    {
+        if (finished || selected is not null || usedFiftyFifty) return;
+
+        var wrongOptions = Enumerable.Range(0, Current.Options.Length)
+            .Where(option => option != Current.Answer).ToArray();
+        Random.Shared.Shuffle(wrongOptions);
+        eliminated.Add(wrongOptions[0]);
+        eliminated.Add(wrongOptions[1]);
+        usedFiftyFifty = true;
+    }
+
+    private void UseAstronaut()
+    {
+        if (finished || selected is not null || usedAstronaut) return;
+        usedAstronaut = true;
+        showHint = true;
     }
 
     private string OptionClass(int option)
     {
+        if (eliminated.Contains(option)) return "eliminated";
         if (selected is null) return "";
         if (option == Current.Answer) return option == selected ? "correct pop" : "correct";
         return option == selected ? "wrong shake" : "dim";
@@ -161,6 +230,8 @@ else
         }
         index++;
         selected = null;
+        eliminated.Clear();
+        showHint = false;
     }
 
     private void Restart()
@@ -169,6 +240,10 @@ else
         score = 0;
         selected = null;
         finished = false;
+        usedFiftyFifty = false;
+        usedAstronaut = false;
+        eliminated.Clear();
+        showHint = false;
         answers.Clear();
         streak = 0;
         bestStreak = 0;
