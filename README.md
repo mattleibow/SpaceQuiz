@@ -13,8 +13,9 @@ dotnet run --project SpaceQuiz.csproj
 
 ## GitHub Pages
 
-The Pages workflow publishes on pushes to the default branch, currently `main`.
-It runs:
+Pull requests targeting `main` run the same build to verify it, without uploading or
+deploying. The Pages workflow deploys only on pushes to the default branch,
+currently `main`. It runs:
 
 ```sh
 dotnet publish SpaceQuiz.csproj -c Release -o publish -p:WasmBuildNative=false
