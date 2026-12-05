@@ -16,6 +16,8 @@
     --bad: #dc2626;
     --bad-bg: #fee2e2;
     --shadow: 0 10px 30px rgba(28, 29, 43, 0.08);
+    --star: #827db1;
+    --shooting-star: #8274cc;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -36,6 +38,8 @@
         --bad: #f87171;
         --bad-bg: rgba(239, 68, 68, 0.16);
         --shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+        --star: #dce5ff;
+        --shooting-star: #fff;
     }
 }
 
@@ -60,10 +64,68 @@ h1, h2 { line-height: 1.25; margin: 0; }
 h1 { font-size: 1.6rem; letter-spacing: -0.02em; }
 h2 { font-size: 1.15rem; font-weight: 600; }
 
+.starfield {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    overflow: hidden;
+    pointer-events: none;
+}
+.starfield-layer {
+    position: absolute;
+    inset: -70px;
+    animation: star-drift var(--drift-duration) ease-in-out infinite alternate;
+}
+.starfield-layer > div {
+    position: absolute;
+    inset: 0;
+    opacity: 0.65;
+    background-image:
+        radial-gradient(circle at 8% 17%, var(--star) var(--star-size), transparent calc(var(--star-size) + 0.6px)),
+        radial-gradient(circle at 34% 72%, var(--star) var(--star-size), transparent calc(var(--star-size) + 0.6px)),
+        radial-gradient(circle at 56% 31%, var(--star) var(--star-size), transparent calc(var(--star-size) + 0.6px)),
+        radial-gradient(circle at 76% 88%, var(--star) var(--star-size), transparent calc(var(--star-size) + 0.6px)),
+        radial-gradient(circle at 93% 53%, var(--star) var(--star-size), transparent calc(var(--star-size) + 0.6px));
+    background-size: var(--tile-size);
+    animation: star-twinkle 7s ease-in-out infinite alternate;
+}
+.starfield-layer > div:nth-child(2) {
+    background-position: 137px 109px;
+}
+.starfield-small { --star-size: 0.8px; --tile-size: 260px 230px; --drift-duration: 90s; --drift-x: 12px; --drift-y: 10px; }
+.starfield-medium { --star-size: 1.2px; --tile-size: 380px 330px; --drift-duration: 65s; --drift-x: 25px; --drift-y: 20px; }
+.starfield-large { --star-size: 1.8px; --tile-size: 560px 490px; --drift-duration: 45s; --drift-x: 45px; --drift-y: 36px; }
+.starfield-small > div:first-child { animation-delay: -1.7s; }
+.starfield-small > div:last-child { animation-delay: -5.2s; }
+.starfield-medium > div:first-child { animation-delay: -3.4s; }
+.starfield-medium > div:last-child { animation-delay: -6.1s; }
+.starfield-large > div:first-child { animation-delay: -0.8s; }
+.starfield-large > div:last-child { animation-delay: -4.6s; }
+
 .shell {
+    position: relative;
+    z-index: 1;
     max-width: 480px;
     margin: 0 auto;
     padding: 2.5rem 1.25rem 4rem;
+}
+.shooting-stars {
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    overflow: hidden;
+    pointer-events: none;
+}
+.shooting-star {
+    position: absolute;
+    top: 12%;
+    left: 85%;
+    width: 130px;
+    height: 2px;
+    opacity: 0;
+    background: linear-gradient(90deg, var(--shooting-star), transparent);
+    transform-origin: left center;
+    animation: shooting-star 800ms ease-out;
 }
 
 .muted { color: var(--muted); }
@@ -223,9 +285,24 @@ h2 { font-size: 1.15rem; font-weight: 600; }
     0%, 100% { transform: translateY(0); }
     50% { transform: translateY(-8px); }
 }
+@keyframes star-drift {
+    from { transform: translate3d(0, 0, 0); }
+    to { transform: translate3d(var(--drift-x), var(--drift-y), 0); }
+}
+@keyframes star-twinkle {
+    from { opacity: 0.4; }
+    to { opacity: 0.8; }
+}
+@keyframes shooting-star {
+    0% { opacity: 0; transform: translate3d(0, 0, 0) rotate(-35deg); }
+    15% { opacity: 1; }
+    80% { opacity: 0.8; }
+    100% { opacity: 0; transform: translate3d(-60vw, 42vw, 0) rotate(-35deg); }
+}
 
 @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation: none !important; transition: none !important; }
+    .shooting-star { display: none; }
 }
 
 /* Blazor template: error UI and loading indicator */

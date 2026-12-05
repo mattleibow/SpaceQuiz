@@ -2,6 +2,13 @@
 
 <PageTitle>Space Quiz</PageTitle>
 
+<div class="shooting-stars" aria-hidden="true">
+    @if (score > 0)
+    {
+        <div class="shooting-star" @key="score"></div>
+    }
+</div>
+
 @if (finished)
 {
     <section class="card results" aria-live="polite">
