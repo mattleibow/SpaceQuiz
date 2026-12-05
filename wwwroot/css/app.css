@@ -67,6 +67,17 @@ h2 { font-size: 1.15rem; font-weight: 600; }
 }
 
 .muted { color: var(--muted); }
+.sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+}
 
 /* Header */
 .quiz-header { margin-bottom: 1.25rem; }
@@ -74,10 +85,12 @@ h2 { font-size: 1.15rem; font-weight: 600; }
     display: flex;
     justify-content: space-between;
     align-items: center;
+    gap: 0.5rem;
     margin: 0.75rem 0 0.5rem;
     font-size: 0.9rem;
     color: var(--muted);
 }
+.score-group { display: flex; align-items: center; gap: 0.4rem; }
 .score {
     font-weight: 700;
     color: var(--text);
@@ -87,6 +100,24 @@ h2 { font-size: 1.15rem; font-weight: 600; }
     border-radius: 999px;
     animation: pop 0.4s ease;
 }
+@property --points {
+    syntax: "<integer>";
+    inherits: false;
+    initial-value: 0;
+}
+.points-value {
+    --points: var(--new-points);
+    counter-reset: points var(--points);
+    animation: count-points 0.7s ease-out;
+}
+.points-value::after { content: counter(points); }
+.streak {
+    color: var(--text);
+    font-weight: 700;
+    white-space: nowrap;
+    animation: pop 0.4s ease;
+}
+.streak.fizzle { color: var(--muted); font-size: 0.8rem; animation: fizzle 0.6s ease-out forwards; }
 .progress {
     height: 8px;
     border-radius: 999px;
@@ -109,7 +140,30 @@ h2 { font-size: 1.15rem; font-weight: 600; }
     box-shadow: var(--shadow);
     animation: slide-in 0.35s ease;
 }
-.question { margin-bottom: 1.1rem; }
+.question-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 1.1rem;
+}
+.countdown {
+    position: relative;
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 3.5rem;
+    height: 3.5rem;
+    color: var(--accent);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+.countdown.warning { color: #d97706; }
+.countdown.urgent { color: var(--bad); }
+.countdown svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
+.countdown circle { fill: none; stroke-width: 4; }
+.countdown-track { stroke: var(--track); }
+.countdown-ring { stroke: currentColor; stroke-linecap: round; }
 
 .options { display: grid; gap: 0.6rem; }
 .option {
@@ -195,6 +249,16 @@ h2 { font-size: 1.15rem; font-weight: 600; }
 }
 .final-score { font-size: 1.05rem; margin: 0.6rem 0 0.25rem; }
 .final-score strong { font-size: 1.3rem; color: var(--accent); }
+.result-stats { margin: 0.25rem 0; }
+
+@keyframes count-points {
+    from { --points: var(--previous-points); }
+    to { --points: var(--new-points); }
+}
+@keyframes fizzle {
+    50% { transform: scale(0.9) rotate(-5deg); opacity: 0.45; }
+    100% { transform: scale(1); opacity: 0.7; }
+}
 .result-actions { display: flex; justify-content: center; flex-wrap: wrap; gap: 0.75rem; }
 .btn:disabled { cursor: wait; opacity: 0.65; }
 
