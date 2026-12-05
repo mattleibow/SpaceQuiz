@@ -1,0 +1,132 @@
+@page "/"
+
+<PageTitle>Space Quiz</PageTitle>
+
+@if (finished)
+{
+    <section class="card results" aria-live="polite">
+        <div class="emoji" aria-hidden="true">@Reaction.Emoji</div>
+        <h1>@Reaction.Title</h1>
+        <p class="final-score">You scored <strong>@score</strong> out of @Questions.Length</p>
+        <p class="muted">@Reaction.Message</p>
+        <button class="btn" @onclick="Restart">Play again 🚀</button>
+    </section>
+}
+else
+{
+    <header class="quiz-header">
+        <h1>🚀 Space Quiz</h1>
+        <div class="stats">
+            <span>Question @(index + 1) of @Questions.Length</span>
+            <span class="score" @key="score">⭐ @score</span>
+        </div>
+        <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="@Questions.Length" aria-valuenow="@Answered">
+            <div class="progress-fill" style="width: @(Answered * 100.0 / Questions.Length)%"></div>
+        </div>
+    </header>
+
+    <section class="card" @key="index">
+        <h2 class="question">@Current.Text</h2>
+
+        <div class="options">
+            @for (var i = 0; i < Current.Options.Length; i++)
+            {
+                var option = i;
+                <button class="option @OptionClass(option)" disabled="@(selected is not null)" @onclick="() => Select(option)">
+                    <span class="letter">@((char)('A' + option))</span>
+                    <span>@Current.Options[option]</span>
+                </button>
+            }
+        </div>
+
+        @if (selected is not null)
+        {
+            <div class="feedback @(IsCorrect ? "good" : "bad")" aria-live="polite">
+                <strong>@(IsCorrect ? "Correct! 🎉" : "Not quite! 💫")</strong>
+                <span>@Current.Fact</span>
+            </div>
+            <button class="btn next" @onclick="Next">
+                @(index == Questions.Length - 1 ? "See results" : "Next question →")
+            </button>
+        }
+    </section>
+}
+
+@code {
+    private record Question(string Text, string[] Options, int Answer, string Fact);
+
+    private static readonly Question[] Questions =
+    [
+        new("Which planet is known as the Red Planet?", ["Venus", "Mars", "Jupiter", "Mercury"], 1,
+            "Iron oxide (rust) in its soil gives Mars its reddish color."),
+        new("Who was the first human to walk on the Moon?", ["Buzz Aldrin", "Yuri Gagarin", "Neil Armstrong", "Michael Collins"], 2,
+            "Neil Armstrong stepped onto the Moon on July 20, 1969, during Apollo 11."),
+        new("What is the largest planet in our solar system?", ["Saturn", "Neptune", "Earth", "Jupiter"], 3,
+            "Jupiter is so big that all the other planets could fit inside it."),
+        new("Which was the first artificial satellite launched into orbit?", ["Explorer 1", "Sputnik 1", "Vanguard 1", "Telstar"], 1,
+            "The Soviet Union launched Sputnik 1 on October 4, 1957."),
+        new("Roughly how long does sunlight take to reach Earth?", ["8 seconds", "8 minutes", "8 hours", "8 days"], 1,
+            "Light from the Sun travels about 150 million km in roughly 8 minutes 20 seconds."),
+        new("Which planet has the most extensive ring system?", ["Saturn", "Uranus", "Jupiter", "Neptune"], 0,
+            "Saturn's rings are mostly ice and stretch hundreds of thousands of kilometers."),
+        new("What is the name of NASA's rover that landed on Mars in 2021?", ["Curiosity", "Spirit", "Perseverance", "Opportunity"], 2,
+            "Perseverance landed in Jezero Crater and brought the Ingenuity helicopter along."),
+        new("Which space telescope launched in 2021 observes mainly in infrared?", ["Hubble", "James Webb", "Kepler", "Spitzer"], 1,
+            "JWST orbits near the Sun–Earth L2 point, about 1.5 million km from Earth."),
+        new("What is the hottest planet in our solar system?", ["Mercury", "Mars", "Venus", "Jupiter"], 2,
+            "Venus' thick CO₂ atmosphere traps heat, reaching around 465 °C."),
+        new("What galaxy is our solar system part of?", ["Andromeda", "Milky Way", "Triangulum", "Whirlpool"], 1,
+            "The Milky Way is a barred spiral galaxy with hundreds of billions of stars."),
+    ];
+
+    private int index;
+    private int score;
+    private int? selected;
+    private bool finished;
+
+    private Question Current => Questions[index];
+    private bool IsCorrect => selected == Current.Answer;
+    private int Answered => index + (selected is null ? 0 : 1);
+
+    private (string Emoji, string Title, string Message) Reaction => score switch
+    {
+        10 => ("🤩", "Perfect launch!", "Flawless mission, commander. NASA is calling."),
+        >= 8 => ("🚀", "Stellar work!", "You really know your way around the cosmos."),
+        >= 5 => ("🙂", "Solid orbit!", "A respectable mission — a little more stargazing and you'll ace it."),
+        >= 3 => ("🤔", "Houston, we have a problem", "Time to brush up on your space facts."),
+        _ => ("😵‍💫", "Lost in space!", "Every astronaut starts somewhere. Try again!"),
+    };
+
+    private void Select(int option)
+    {
+        if (selected is not null) return;
+        selected = option;
+        if (IsCorrect) score++;
+    }
+
+    private string OptionClass(int option)
+    {
+        if (selected is null) return "";
+        if (option == Current.Answer) return option == selected ? "correct pop" : "correct";
+        return option == selected ? "wrong shake" : "dim";
+    }
+
+    private void Next()
+    {
+        if (index == Questions.Length - 1)
+        {
+            finished = true;
+            return;
+        }
+        index++;
+        selected = null;
+    }
+
+    private void Restart()
+    {
+        index = 0;
+        score = 0;
+        selected = null;
+        finished = false;
+    }
+}
