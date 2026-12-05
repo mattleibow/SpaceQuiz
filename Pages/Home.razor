@@ -1,5 +1,6 @@
 @page "/"
 @inject IJSRuntime JS
+@inject NasaApodService ApodService
 
 <PageTitle>Space Quiz</PageTitle>
 
@@ -34,6 +35,47 @@
             <button class="btn" @onclick="Restart">Play again 🚀</button>
         </div>
     </section>
+    @if (isApodLoading)
+    {
+        <div class="apod-skeleton" aria-label="Loading NASA's Astronomy Picture of the Day">
+            <div class="apod-skeleton-image"></div>
+            <div class="apod-skeleton-line"></div>
+            <div class="apod-skeleton-line short"></div>
+        </div>
+    }
+    else if (apod is not null)
+    {
+        <article class="apod-card" aria-label="NASA's Astronomy Picture of the Day">
+            @if (apod.MediaType == "video")
+            {
+                @if (!string.IsNullOrWhiteSpace(apod.ThumbnailUrl))
+                {
+                    <a class="apod-media" href="@apod.Url" target="_blank" rel="noopener noreferrer">
+                        <img src="@apod.ThumbnailUrl" alt="@apod.Title" loading="lazy" />
+                        <span class="apod-video-link">Watch on NASA</span>
+                    </a>
+                }
+                else
+                {
+                    <a class="apod-video-fallback" href="@apod.Url" target="_blank" rel="noopener noreferrer">
+                        View today's astronomy picture on NASA
+                    </a>
+                }
+            }
+            else
+            {
+                <img class="apod-image" src="@apod.Url" alt="@apod.Title" loading="lazy" />
+            }
+            <div class="apod-content">
+                <h2>@apod.Title</h2>
+                <p class="apod-date">@apod.Date</p>
+                <details class="apod-explanation">
+                    <summary>Read more</summary>
+                    <p>@apod.Explanation</p>
+                </details>
+            </div>
+        </article>
+    }
 }
 else
 {
@@ -114,6 +156,8 @@ else
     private bool sharing;
     private string shareMessage = "";
     private int shareMessageVersion;
+    private bool isApodLoading;
+    private NasaApod? apod;
 
     private Question Current => Questions[index];
     private bool IsCorrect => selected == Current.Answer;
@@ -152,15 +196,29 @@ else
         return option == selected ? "wrong shake" : "dim";
     }
 
-    private void Next()
+    private async Task Next()
     {
         if (index == Questions.Length - 1)
         {
             finished = true;
+            isApodLoading = true;
+            await LoadApodAsync();
             return;
         }
         index++;
         selected = null;
+    }
+
+    private async Task LoadApodAsync()
+    {
+        try
+        {
+            apod = await ApodService.GetTodayAsync();
+        }
+        finally
+        {
+            isApodLoading = false;
+        }
     }
 
     private void Restart()
@@ -175,6 +233,8 @@ else
         sharing = false;
         shareMessage = "";
         shareMessageVersion++;
+        apod = null;
+        isApodLoading = false;
     }
 
     private async Task ShareResults()
