@@ -1,0 +1,60 @@
+name: Deploy to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+
+permissions: {}
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 11.0.x
+      - name: Publish
+        run: dotnet publish SpaceQuiz.csproj -c Release -o publish -p:WasmBuildNative=false
+      - name: Set published Pages base path
+        env:
+          PAGES_BASE_PATH: /SpaceQuiz/
+        run: |
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+
+          index = Path("publish/wwwroot/index.html")
+          html = index.read_text()
+          source_base = '<base href="/" />'
+          if html.count(source_base) != 1:
+              raise SystemExit("Expected exactly one root base href in published index.html")
+          index.write_text(html.replace(source_base, f'<base href="{os.environ["PAGES_BASE_PATH"]}" />'))
+          PY
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: publish/wwwroot
+
+  deploy:
+    needs: build
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@v5
