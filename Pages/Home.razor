@@ -1,4 +1,5 @@
 @page "/"
+@inject IJSRuntime JS
 
 <PageTitle>Space Quiz</PageTitle>
 
@@ -11,12 +12,34 @@
 
 @if (finished)
 {
+    @if (score >= 8)
+    {
+        <div class="celebration" aria-hidden="true">
+            <div class="launch">
+                <span class="rocket">🚀</span>
+                <span class="smoke smoke-one"></span>
+                <span class="smoke smoke-two"></span>
+                <span class="smoke smoke-three"></span>
+            </div>
+            <div class="confetti">
+                @for (var i = 0; i < (score == Questions.Length ? 24 : 12); i++)
+                {
+                    var x = (i * 73 % 241 - 120) * (score == Questions.Length ? 2 : 1);
+                    var y = (i * 47 % 201 - 100) * (score == Questions.Length ? 2 : 1);
+                    <span class="confetti-piece" style="--x: @(x)px; --y: @(y)px">@(i % 3 == 0 ? "🪐" : i % 3 == 1 ? "✨" : "⭐")</span>
+                }
+            </div>
+        </div>
+    }
     <section class="card results" aria-live="polite">
         <div class="emoji" aria-hidden="true">@Reaction.Emoji</div>
         <h1>@Reaction.Title</h1>
         <p class="final-score">You scored <strong>@score</strong> out of @Questions.Length</p>
         <p class="muted">@Reaction.Message</p>
-        <button class="btn" @onclick="Restart">Play again 🚀</button>
+        <div class="result-actions">
+            <button class="btn" @onclick="ShareResults" disabled="@sharing">Share</button>
+            <button class="btn" @onclick="Restart">Play again 🚀</button>
+        </div>
     </section>
 }
 else
@@ -59,6 +82,8 @@ else
     </section>
 }
 
+<div class="toast" role="status" aria-live="polite" aria-atomic="true">@shareMessage</div>
+
 @code {
     private record Question(string Text, string[] Options, int Answer, string Fact);
 
@@ -90,6 +115,12 @@ else
     private int score;
     private int? selected;
     private bool finished;
+    private readonly List<bool> answers = [];
+    private int streak;
+    private int bestStreak;
+    private bool sharing;
+    private string shareMessage = "";
+    private int shareMessageVersion;
 
     private Question Current => Questions[index];
     private bool IsCorrect => selected == Current.Answer;
@@ -108,7 +139,17 @@ else
     {
         if (selected is not null) return;
         selected = option;
-        if (IsCorrect) score++;
+        answers.Add(IsCorrect);
+        if (IsCorrect)
+        {
+            score++;
+            streak++;
+            bestStreak = Math.Max(bestStreak, streak);
+        }
+        else
+        {
+            streak = 0;
+        }
     }
 
     private string OptionClass(int option)
@@ -135,5 +176,44 @@ else
         score = 0;
         selected = null;
         finished = false;
+        answers.Clear();
+        streak = 0;
+        bestStreak = 0;
+        sharing = false;
+        shareMessage = "";
+        shareMessageVersion++;
+    }
+
+    private async Task ShareResults()
+    {
+        if (sharing) return;
+        sharing = true;
+        var version = ++shareMessageVersion;
+        shareMessage = "";
+        var grid = string.Concat(answers.Select(correct => correct ? "🟩" : "🟥"));
+        var text = $"🚀 Space Quiz — {score}/{Questions.Length}\n{grid}\n🔥 Best streak: {bestStreak}";
+
+        try
+        {
+            var result = await JS.InvokeAsync<string>("spaceQuiz.share", text);
+            if (version != shareMessageVersion) return;
+            shareMessage = result == "copied" ? "Copied! 📋" : "";
+        }
+        catch (JSException)
+        {
+            if (version != shareMessageVersion) return;
+            shareMessage = "Couldn't share or copy your results. Please try again.";
+        }
+        finally
+        {
+            if (version == shareMessageVersion) sharing = false;
+        }
+
+        if (shareMessage.Length > 0)
+        {
+            StateHasChanged();
+            await Task.Delay(3000);
+            if (version == shareMessageVersion) shareMessage = "";
+        }
     }
 }
